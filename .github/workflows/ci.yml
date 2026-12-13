@@ -18,7 +18,7 @@ jobs:
         # The core module is zero-dependency; the optional transports/backends
         # are separate modules that depend on the tagged core release.
         module: ['.', 'contrib/otter', 'examples/grpc']
-        go: ['1.24', 'stable'] # 'stable' always tracks the latest Go release
+        go: ['1.26', 'stable'] # 'stable' always tracks the latest Go release
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
@@ -57,3 +57,17 @@ jobs:
         with:
           version: v2.16.0
           working-directory: ${{ matrix.module }}
+
+  vulncheck:
+    name: govulncheck (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ['.', 'contrib/otter', 'examples/grpc']
+    steps:
+      - uses: actions/checkout@v5
+      - uses: golang/govulncheck-action@v1
+        with:
+          go-version-input: 'stable'
+          work-dir: ${{ matrix.module }}
