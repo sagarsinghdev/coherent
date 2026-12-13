@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- **Stale value cached after an invalidation.** If an invalidation arrived while a `LoadingCache` load
+  was in flight, the value read before the change was cached after it and served until TTL (forever
+  with no TTL). `LoadingCache` now records invalidations and never caches a load that one overlapped.
+  **Pass the `LoadingCache` itself to `NewHandler`** so it sees them.
+- A panicking `Loader` no longer blocks every concurrent caller for that key forever; they get an error.
+- One caller's cancelled context no longer fails every other caller sharing the same load. Each caller
+  waits as long as its own context allows; the load is cancelled once all callers have gone.
+- `server.ConnectionManager` no longer drops an event silently when a consumer's buffer is full. It
+  disconnects that consumer, which reconnects and clears its cache.
+- A consumer reconnecting with the same subscriber ID no longer has its new stream torn down by the old
+  stream exiting late (which made two pods sharing an ID kick each other off indefinitely).
+- `examples/grpc` reference server: concurrent `Publish` calls can no longer append and broadcast in
+  different orders, which could make a consumer skip an event on replay.
+
+### Changed
+- **Breaking:** `ConnectionManager.Register` returns `(events, unregister)`; `Deregister(id)` is removed.
+  `Dropped()` is replaced by `Disconnected()`.
+- **Breaking (examples/grpc):** `refserver.Server.Dropped` is replaced by `Disconnected`. A replaced or
+  lagging subscription now ends with gRPC `Unavailable` instead of a clean EOF.
+
 ## [0.2.0]
 
 Replay on reconnect now works out of the box.
