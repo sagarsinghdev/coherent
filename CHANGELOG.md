@@ -26,6 +26,15 @@ All notable changes to this project are documented here. The format is based on
   `Dropped()` is replaced by `Disconnected()`.
 - **Breaking (examples/grpc):** `refserver.Server.Dropped` is replaced by `Disconnected`. A replaced or
   lagging subscription now ends with gRPC `Unavailable` instead of a clean EOF.
+- **Minimum Go version is now 1.26** (was 1.24) for all three modules. Go 1.24 and 1.25 no longer get
+  security fixes, and current gRPC needs 1.26. Build with Go 1.26.12 / 1.27.5 or later to pick up the
+  December 2026 standard-library security fixes.
+
+### Security
+- `examples/grpc` now requires `google.golang.org/grpc` v1.86.0, past the fix for CVE-2026-84304
+  (GO-2026-6348, HTTP/2 heap exhaustion, fixed in v1.83.1). The core module has no dependencies and
+  does not import gRPC.
+- CI now runs `govulncheck` on every module.
 
 ## [0.2.0]
 

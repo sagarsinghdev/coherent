@@ -2,7 +2,7 @@
 // stays dependency-free. Import it only if you want an Otter-backed Cache.
 module github.com/sagarsinghdev/coherent/contrib/otter
 
-go 1.24.0
+go 1.26.0
 
 require (
 	github.com/maypok86/otter/v2 v2.4.0
