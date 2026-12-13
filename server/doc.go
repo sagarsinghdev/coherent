@@ -1,10 +1,12 @@
 // Package server provides the owner-side primitives for building a service that
 // pushes cache-invalidation events to coherent consumers.
 //
-// It contains two building blocks, both transport-agnostic:
+// It contains three building blocks, both transport-agnostic:
 //
 //   - ConnectionManager broadcasts events to all currently-connected consumers
-//     with non-blocking sends, so one slow consumer cannot stall the others.
+//     with non-blocking sends, so one slow consumer cannot stall the others. A
+//     consumer that falls behind is disconnected, so it reconnects and clears
+//     rather than silently missing an event.
 //
 //   - ReplayService replays events a reconnecting consumer missed, based on a
 //     timestamp watermark, over any RecordReader.
