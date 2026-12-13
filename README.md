@@ -63,18 +63,23 @@ What coherent promises, and the limits of each promise:
 ```mermaid
 flowchart LR
   subgraph owner["Owner service"]
-    WR[commit write] --> PUB["Publish(key)"]
-    PUB --> CM[server.ConnectionManager]
-    CM --> GS[gRPC stream]
+    W["commit write"] --> P["Publish(key)"]
+    P --> CM["ConnectionManager"]
   end
-  subgraph consumer["Every consumer pod"]
-    GS --> SRC[InvalidationSource]
-    SRC --> H["Handler: Delete(key) / Clear()"]
-    H --> LC[(LoadingCache)]
-    APP["GetOrLoad(key)"] -->|hit| LC
-    LC -.->|"miss: load from owner"| WR
+  CM -- "invalidate key" --> A
+  CM -- "invalidate key" --> B
+  CM -- "invalidate key" --> C
+  subgraph fleet["Consumer fleet"]
+    A["pod 1: local cache"]
+    B["pod 2: local cache"]
+    C["pod 3: local cache"]
   end
+  A & B & C -. "miss: load from owner" .-> W
 ```
+
+Every pod keeps its own in-memory cache and answers hits without a network call. When the owner
+commits a change, it publishes the key once and every connected pod evicts its copy. The next read on
+each pod loads the new value.
 
 Three small interfaces, so each piece can be swapped:
 
@@ -87,6 +92,47 @@ Three small interfaces, so each piece can be swapped:
 The [`server`](server) package has the owner side: `ConnectionManager` for fan-out to connected
 consumers and `ReplayService` with `MemLog` for watermark replay. The
 [`examples/grpc`](examples/grpc) module has a working owner and consumer over gRPC, with tests.
+
+## Failure modes it handles
+
+**A load racing an invalidation.** The naive version of this pattern caches a value that was already
+out of date. coherent records every invalidation and refuses to cache a load that overlapped one.
+
+```mermaid
+sequenceDiagram
+  participant R as Reader (pod 1)
+  participant L as LoadingCache
+  participant O as Owner
+  R->>L: GetOrLoad(plan:42), miss
+  L->>O: fetch plan:42
+  O-->>O: reads v1, reply in flight
+  Note over O: plan:42 changes to v2
+  O->>L: invalidate plan:42
+  Note over L: nothing cached yet, so the delete alone does nothing
+  O-->>L: reply: v1
+  alt naive cache
+    L->>L: Set(plan:42, v1)
+    Note over L: stale v1 served until TTL
+  else coherent
+    Note over L: invalidation seen during the load, so v1 is not cached
+    L-->>R: v1, and the next read loads v2
+  end
+```
+
+**A pod that falls behind.** If a pod can't keep up with invalidations, the owner disconnects it
+rather than skipping events. The pod reconnects, flushes its cache and refills on demand.
+
+```mermaid
+sequenceDiagram
+  participant O as Owner
+  participant P as Pod (slow)
+  O->>P: invalidate a, b, c ... buffer full
+  O-xP: disconnect (never a silent skip)
+  P->>O: reconnect
+  P->>P: Clear() local cache
+  O->>P: live invalidations resume
+  Note over P: reads refill from the owner
+```
 
 ## Install
 
