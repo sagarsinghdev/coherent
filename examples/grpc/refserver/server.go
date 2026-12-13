@@ -16,12 +16,15 @@
 package refserver
 
 import (
+	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/sagarsinghdev/coherent/examples/grpc/gen/coherentv1"
 	"github.com/sagarsinghdev/coherent/server"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -33,6 +36,7 @@ type Server struct {
 	log    *server.MemLog
 	replay *server.ReplayService
 	lastTS atomic.Int64
+	emitMu sync.Mutex // keeps timestamp, log and broadcast order identical
 }
 
 // New returns a Server whose per-consumer send buffers hold bufSize events and
@@ -63,8 +67,8 @@ func (s *Server) Register(gs *grpc.Server) {
 // clear-on-connect instead.
 func (s *Server) Subscribe(req *coherentv1.SubscribeRequest, stream coherentv1.InvalidationService_SubscribeServer) error {
 	id := req.GetSubscriberId()
-	ch := s.mgr.Register(id) // (1) register BEFORE replay
-	defer s.mgr.Deregister(id)
+	ch, unregister := s.mgr.Register(id) // (1) register BEFORE replay
+	defer unregister()                   // removes this registration only
 
 	ctx := stream.Context()
 
@@ -92,7 +96,10 @@ func (s *Server) Subscribe(req *coherentv1.SubscribeRequest, stream coherentv1.I
 			return ctx.Err()
 		case ev, ok := <-ch:
 			if !ok {
-				return nil // deregistered or replaced by a newer connection
+				// Replaced by a newer connection, or disconnected for falling
+				// behind. Either way the client must reconnect, which clears its
+				// cache, so end with a retryable status rather than a clean EOF.
+				return status.Error(codes.Unavailable, "coherent: subscription ended; reconnect")
 			}
 			if err := stream.Send(ev); err != nil {
 				return err
@@ -117,7 +124,13 @@ func (s *Server) PublishClear() int64 {
 // log, then broadcasts it. Append-before-broadcast guarantees that any event a
 // reconnecting consumer might observe live is already replayable — the other half
 // of register-before-replay, together closing the reconnect gap.
+//
+// emit is serialized so that two concurrent publishers cannot append in one
+// order and broadcast in the other; otherwise a consumer could see the later
+// timestamp first, disconnect, and skip the earlier event on replay.
 func (s *Server) emit(ev *coherentv1.InvalidationEvent) int64 {
+	s.emitMu.Lock()
+	defer s.emitMu.Unlock()
 	ts := s.nextTS()
 	ev.TimestampMs = ts
 	if raw, err := proto.Marshal(ev); err == nil {
@@ -133,9 +146,8 @@ func (s *Server) Active() int { return s.mgr.Active() }
 // Sent returns the total number of successful broadcast sends.
 func (s *Server) Sent() int64 { return s.mgr.Sent() }
 
-// Dropped returns the number of broadcast sends dropped due to full consumer
-// buffers.
-func (s *Server) Dropped() int64 { return s.mgr.Dropped() }
+// Disconnected returns how many consumers were disconnected for falling behind.
+func (s *Server) Disconnected() int64 { return s.mgr.Disconnected() }
 
 // nextTS returns a strictly-increasing Unix-millisecond timestamp, so watermarks
 // order correctly even for events published within the same millisecond.
