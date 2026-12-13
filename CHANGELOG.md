@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Fixed
 - **Stale value cached after an invalidation.** If an invalidation arrived while a `LoadingCache` load
   was in flight, the value read before the change was cached after it and served until TTL (forever
