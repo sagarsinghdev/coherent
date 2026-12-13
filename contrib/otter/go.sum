@@ -1,7 +1,7 @@
 github.com/maypok86/otter/v2 v2.4.0 h1:1XpRRWaq9DRIqZV7UtglS4VLzYKSsnFOQmzV+KZxLb0=
 github.com/maypok86/otter/v2 v2.4.0/go.mod h1:NknZPtvzEpW76MeRAmAuHvIAtdKAwFu+H6gLh0T45/I=
-github.com/sagarsinghdev/coherent v0.2.0 h1:2VlQGwsvmBxXlBvY8jkAwLsryYqaNBiPHEMI5skUlEk=
-github.com/sagarsinghdev/coherent v0.2.0/go.mod h1:5UD9hOK2wj31NTXknxKLe44EFlhhgIg0+TZJbrvG9zM=
+github.com/sagarsinghdev/coherent v0.3.0 h1:jA+SvOtDIIjeJzhVh47BCPNF0rLFYyEjgP1PRUpvYBw=
+github.com/sagarsinghdev/coherent v0.3.0/go.mod h1:GSwUOsh78xONKLFNPTBgY+52u+g72AzM8WTpFJXqPWo=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 go.yaml.in/yaml/v3 v3.0.5 h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=
