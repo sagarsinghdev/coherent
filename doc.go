@@ -30,6 +30,10 @@
 //  2. Idempotent eviction. Deleting a key that is absent is a no-op, so
 //     duplicate events (for example from replay overlap) are harmless.
 //
+// When you use LoadingCache, pass the LoadingCache itself (not the cache it
+// wraps) to NewHandler, so that a load which overlaps an invalidation is never
+// cached.
+//
 // The server subpackage provides the owner-side primitives (a broadcast
 // ConnectionManager and a watermark-based ReplayService) for building the
 // service that pushes invalidation events.
